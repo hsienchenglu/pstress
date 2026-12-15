@@ -1,5 +1,5 @@
 // pstress service worker: cache-first for Pyodide (CDN, versioned URLs), stale-while-revalidate for the app files
-const CACHE = 'pstress-20261215-2149';
+const CACHE = 'pstress-20261215-2203';
 const APP = ['./', 'index.html', 'worker.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const PYO = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP)).then(() => self.skipWaiting())); });
