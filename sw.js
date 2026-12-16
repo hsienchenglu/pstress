@@ -1,8 +1,8 @@
-// pstress service worker: cache-first for Pyodide (CDN, versioned URLs), stale-while-revalidate for the app files
-const CACHE = 'pstress-20261215-2240';
+// pstress service worker: cache-first for Pyodide (CDN, versioned URLs), network-first for the app files (offline: cache)
+const CACHE = 'pstress-20261216-0834';
 const APP = ['./', 'index.html', 'worker.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const PYO = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP)).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pstress-') && k !== CACHE)
   .map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -15,8 +15,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (new URL(url).origin !== self.location.origin) return;
-  e.respondWith(caches.open(CACHE).then(c => c.match(r, {ignoreSearch: true}).then(hit => {
-    const net = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => hit);
-    return hit || net;
-  })));
+  e.respondWith(caches.open(CACHE).then(c => fetch(url, {cache: 'no-cache'})
+    .then(res => { if (res.ok) c.put(r, res.clone()); return res; })
+    .catch(() => c.match(r, {ignoreSearch: true}))));
 });
