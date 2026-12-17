@@ -698,6 +698,33 @@ async function aiSend(){
 }
 aiInit();
 </script>
-<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e)));</script>
+<script>
+(function(){
+  const VER = '20261217-1407';
+  const b = document.querySelector('.brand'); if (b) { const v = document.createElement('span'); v.textContent = ' 版本 ' + VER; v.style.cssText = 'font-size:11px;font-weight:normal;opacity:.75;margin-left:6px'; b.appendChild(v); }
+  // 開啟時、切回這個視窗時，向網站問最新版本號；有新版就重新載入（模型有未存的修改時改顯示提示）
+  let shown = false, last = 0;
+  const check = () => {
+    if (Date.now() - last < 60000) return; last = Date.now();
+    fetch('sw.js?v=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
+      const m = /pstress-(\d{8}-\d{4})/.exec(t); if (!m || m[1] === VER) return;
+      if (typeof S !== 'undefined' && S && S.dirty) {
+        if (shown) return; shown = true;
+        const d = document.createElement('div');
+        d.textContent = 'pstress 有新版（' + m[1] + '）：請先存檔，再按這裡重新載入。';
+        d.style.cssText = 'position:fixed;left:50%;top:6px;transform:translateX(-50%);background:#2e8b3e;color:#fff;padding:6px 14px;z-index:99;cursor:pointer;border-radius:4px';
+        d.onclick = () => location.reload(); document.body.appendChild(d);
+      } else if (sessionStorage.getItem('pstress_reload') !== m[1]) {   // 同一版只自動重載一次，避免網站檔案還沒全部換新時一直重載
+        sessionStorage.setItem('pstress_reload', m[1]); location.reload();
+      }
+    }).catch(() => {});   // 離線時不檢查
+  };
+  window.addEventListener('load', check);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('focus', check);
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'})
+    .then(r => r.update()).catch(e => console.warn('service worker', e)));
+})();
+</script>
 </body>
 </html>
