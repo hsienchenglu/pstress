@@ -72,7 +72,8 @@ input.tk-ent:disabled,select:disabled{background:#eee}
 .tk-lb div.sel{background:#cfe2ff}
 .dlgback{position:fixed;inset:0;background:rgba(0,0,0,.18);display:flex;align-items:flex-start;justify-content:center;padding-top:40px;z-index:20}
 .dlg{background:#f4f4f4;border:1px solid #777;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:96vw;max-height:88vh;display:flex;flex-direction:column}
-.dlg .tb{background:#2d4f7c;color:#fff;padding:4px 8px;display:flex;align-items:center;gap:8px}
+.dlg .tb{background:#2d4f7c;color:#fff;padding:4px 8px;display:flex;align-items:center;gap:8px;cursor:move;user-select:none;touch-action:none}
+.dlg .tb button{cursor:pointer}
 .dlg .tb span{flex:1;font-weight:bold}
 .dlg .tb button{background:#c44;color:#fff;border:none;padding:0 8px}
 .dlg .bd{padding:8px;overflow:auto}
@@ -202,7 +203,7 @@ function askUser(q){
     back.innerHTML = `<div class="dlg" style="min-width:380px"><div class="tb"><span>${esc(q.title)}</span></div><div class="bd"><p style="white-space:pre-wrap">${esc(q.message)}</p>
       <div class="tk-row"><button data-a="1" class="big">${okc?'確定':'是'}</button><button data-a="0">${okc?'取消':'否'}</button>${three?'<button data-a="n">取消</button>':''}</div></div></div>`;
     back.querySelectorAll('button').forEach(b => b.onclick = () => { back.remove(); res(b.dataset.a === 'n' ? null : b.dataset.a === '1'); });
-    document.body.appendChild(back); back.querySelector('button').focus();
+    document.body.appendChild(back); dragByTitle(back.querySelector('.tb'), back.querySelector('.dlg'), '_ask'); back.querySelector('button').focus();
   });
 }
 function showDoc(name, html){
@@ -215,7 +216,7 @@ function showDoc(name, html){
   back.querySelector('.x').onclick = () => back.remove();
   back.querySelector('.p').onclick = () => fr.contentWindow.print();
   back.querySelector('.d').onclick = () => download(name, html, isHtml ? 'text/html' : 'text/plain');
-  document.body.appendChild(back);
+  document.body.appendChild(back); dragByTitle(back.querySelector('.tb'), back.querySelector('.dlg'), '_view');
 }
 function showFiles(files){
   const f = $('files'); f.style.display = 'block';
@@ -270,7 +271,7 @@ function pcfOptions(name){
       <span>操作溫度</span><input id="pt" size="8"><span class="tk-hint">°C</span><span>操作壓力</span><input id="pp" size="8"><span class="tk-hint">kgf/cm²</span>
       <span>材料</span><input id="pm" size="14"><span class="tk-hint">空白 = PCF 的，沒有就 A106 B</span></div>
       <div class="tk-row" style="margin-top:10px"><button class="big" id="pok">匯入</button><button id="pno">取消</button></div></div></div>`;
-    document.body.appendChild(back);
+    document.body.appendChild(back); dragByTitle(back.querySelector('.tb'), back.querySelector('.dlg'), '_pcf');
     back.querySelector('#pok').onclick = () => { const o = {wall: back.querySelector('#pw').value, T: back.querySelector('#pt').value, P: back.querySelector('#pp').value, mat: back.querySelector('#pm').value}; back.remove(); res(o); };
     back.querySelector('#pno').onclick = () => { back.remove(); res(null); };
   });
@@ -309,6 +310,26 @@ document.querySelectorAll('.rtabs button').forEach(b => b.onclick = () => rtab(b
 function rtab(p){ document.querySelectorAll('.rtabs button').forEach(x => x.classList.toggle('on', x.dataset.p === p)); document.querySelectorAll('.rpane').forEach(x => x.classList.toggle('on', x.id === p)); if (p === 'r-plot') draw(); }
 
 // ---------------------------------------------------------------- dialogs
+// 拖標題列可以移動視窗（位置依視窗記住，重畫時不會跳回去）
+const dlgPos = {};
+function dragByTitle(tb, d, key){
+  const put = () => { const p = dlgPos[key]; if (p) d.style.transform = `translate(${p[0]}px, ${p[1]}px)`; };
+  put();
+  tb.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    e.preventDefault(); tb.setPointerCapture(e.pointerId);
+    const p0 = dlgPos[key] || [0, 0], x0 = e.clientX, y0 = e.clientY, r = d.getBoundingClientRect();
+    const mv = ev => {
+      // 標題列至少留 40 px 在畫面內，才拉得回來
+      let dx = ev.clientX - x0, dy = ev.clientY - y0;
+      dx = Math.max(40 - r.right, Math.min(window.innerWidth - 40 - r.left, dx));
+      dy = Math.max(-r.top, Math.min(window.innerHeight - 30 - r.top, dy));
+      dlgPos[key] = [p0[0] + dx, p0[1] + dy]; put(); };
+    const up = () => { tb.removeEventListener('pointermove', mv); tb.removeEventListener('pointerup', up); tb.removeEventListener('pointercancel', up); };
+    tb.addEventListener('pointermove', mv); tb.addEventListener('pointerup', up); tb.addEventListener('pointercancel', up);
+  });
+  tb.addEventListener('dblclick', e => { if (e.target.closest('button')) return; delete dlgPos[key]; d.style.transform = ''; });   // 連按兩下回原位
+}
 function renderDialogs(tops){
   const host = $('dlgs'); host.replaceChildren();
   tops.forEach((t, k) => {
@@ -319,7 +340,9 @@ function renderDialogs(tops){
     const x = document.createElement('button'); x.textContent = '✕'; x.onclick = () => act({kind: 'close', id: t.id}); tb.appendChild(x);
     const bd = document.createElement('div'); bd.className = 'bd'; bd.appendChild(render(t.body));
     d.append(tb, bd); back.appendChild(d); host.appendChild(back);
+    dragByTitle(tb, d, t.id);
   });
+  const ids = new Set(tops.map(t => t.id)); Object.keys(dlgPos).forEach(k => { if (!ids.has(k)) delete dlgPos[k]; });
 }
 
 // ---------------------------------------------------------------- generic tk -> HTML
