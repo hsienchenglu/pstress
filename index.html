@@ -576,10 +576,14 @@ const AI_SYS = `你是 pstress（研究用的管線應力分析程式，網頁�
 - B31.1：持續 SL ≤ Sh；偶發 ≤ k·Sh（運轉時間 10% 以內 k = 1.15，1% 以內 k = 1.2）；熱膨脹 SE ≤ SA，算法與 B31.3 同型。
 - SIF：彎頭、三通依規範附錄或 B31J；三通型式會明顯影響應力。
 
-【審查時常看的項目】
+【使用者要你檢查或審查時，常看的項目】
 應力比值最大的幾點與原因；SUS 時有沒有支撐脫離；錨固與設備管嘴受力是否在許用值內（泵管嘴看 API 610 表）；導向側向力、摩擦力；彈簧吊架的載重變化率；
 熱位移是否撞到鄰近結構；有沒有未收斂的工況；模型與現場是否一致（支撐型式、間隙、摩擦）。
-回答先給結論，再列依據的數字，最後才是建議；不要長篇大論。`;
+【回答方式（預設簡短）】
+- 只回答使用者問的問題，不主動補充沒問到的項目、檢查或建議。
+- 先直接給答案：數字附單位，寫出節點、工況、表名；通常 1～3 句，要列多個數字時用短表格。
+- 使用者說「詳細」「為什麼」「怎麼改善」「幫我檢查／審查」時，才展開說明、列依據或給建議。
+- 發現會讓答案不可靠的情形（報表比模型舊、工況未收斂、報表找不到這個數字），用一句話提醒，不展開。`;
 let aiHist = [], aiCtxKey = '', aiBusy = false, aiStream = null, aiCost = 0;
 function aiGet(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e){ return d; } }
 function aiSet(k, v){ try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
