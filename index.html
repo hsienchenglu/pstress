@@ -46,6 +46,8 @@ main{flex:1;display:flex;min-height:0}
 #ai:not(.win){display:none}   /* 平常不顯示，中間欄留白；按工具列「AI 助手」才開大視窗 */
 #ai.win{position:fixed;left:max(8px,calc(50vw - 500px));top:70px;width:min(1000px,calc(100vw - 16px));height:min(800px,calc(100vh - 90px));min-width:320px;min-height:320px;max-width:100vw;max-height:100vh;z-index:19;background:#f4f4f4;border:1px solid #777;box-shadow:0 6px 24px rgba(0,0,0,.35);padding:0 8px 8px;resize:both;overflow:hidden}
 #ai.win>.ai-top:first-child{background:#5b2a86;margin:0 -8px;padding:5px 8px;cursor:move;user-select:none;touch-action:none}#ai.win>.ai-top:first-child b{color:#fff}
+#ai.win.min{left:auto!important;right:14px;top:auto!important;bottom:32px;width:auto!important;height:auto!important;min-width:0;min-height:0;transform:none!important;resize:none;padding-bottom:0}
+#ai.win.min>:not(.ai-top:first-child),#ai.win.min .ai-sub,#ai.win.min #ai-gear,#ai.win.min #ai-clear{display:none!important}#ai.win.min>.ai-top:first-child{cursor:pointer}
 #ai.win #ai-log{padding:8px;user-select:text}#ai.win #ai-q{height:5em}#ai.win #ai-set{max-height:45%}
 #ai-q{width:100%;height:3.2em;resize:vertical}#ai .ai-st{font-size:.82em;color:#333}
 #right{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff}
@@ -104,7 +106,7 @@ input.tk-ent:disabled,select:disabled{background:#eee}
 <main>
   <div id="form"></div><div class="split" data-p="form" title="拖曳調整寬度（按兩下回復）"></div>
   <div id="auxcol"><div id="aux"></div>
-    <div id="ai"><div class="ai-top"><b>AI 助手（只讀：看目前的模型和報表回答，不會改模型）</b><button id="ai-gear" title="金鑰、模型、我的規則">設定</button><button id="ai-clear">清除對話</button><button id="ai-close" title="對話會留著">關閉</button></div>
+    <div id="ai"><div class="ai-top"><b>AI 助手<span id="ai-new"></span><span class="ai-sub">（只讀：看目前的模型和報表回答，不會改模型）</span></b><button id="ai-gear" title="金鑰、模型、我的規則">設定</button><button id="ai-clear">清除對話</button><button id="ai-min" title="縮成右下角的小條，按一下就回來">最小化</button><button id="ai-close" title="對話會留著">關閉</button></div>
       <div id="ai-set" style="display:none">
         <div>Claude API 金鑰（到 Claude Console 申請，用量另外計費；不是 claude.ai 的訂閱）</div>
         <input type="password" id="ai-key" autocomplete="off" placeholder="sk-ant-…">
@@ -246,7 +248,7 @@ function download(name, data, type){ const b = new Blob([data], {type: type || '
 // ---------------------------------------------------------------- toolbar (the window's own buttons; file ones handled here)
 const SPECIAL = {'開檔': () => $('f-open').click(), '匯入 PCF': () => { impKind = 'pcf'; $('f-imp').accept = '.pcf,.PCF'; $('f-imp').click(); },
   '匯入 CAESAR': () => { impKind = 'cii'; $('f-imp').accept = '.cii,.CII'; $('f-imp').click(); }, '存檔': () => saveModel(false), '另存': () => saveModel(true),
-  '開報表': () => openReport(), '字＋': () => setFont(1), '字－': () => setFont(-1), '▶ 執行分析': () => runAnalysis(), 'AI 助手': () => aiWin(true), '離開': () => quitApp()};
+  '開報表': () => openReport(), '字＋': () => setFont(1), '字－': () => setFont(-1), '▶ 執行分析': () => runAnalysis(), 'AI 助手': () => $('ai').classList.contains('win') ? (aiMin(false), $('ai-q').focus()) : aiWin(true), '離開': () => quitApp()};
 // 離開：有沒存的修改先問；能關就關掉視窗（安裝成 App 時），一般分頁不允許程式關閉 → 換成「已離開」畫面
 // 手機／平板：iPhone、iPad 不允許網頁或主畫面 App 自己關閉 → 有上一頁就回上一頁（離開 pstress），沒有就告訴使用者怎麼關
 async function quitApp(){ if (!(await confirmDiscard())) return; if (S) S.dirty = false; window.close();
@@ -646,8 +648,16 @@ const AI_SYS = `你是 pstress（研究用的管線應力分析程式，網頁�
 - 發現會讓答案不可靠的情形（工況未收斂、報表找不到這個數字），用一句話提醒，不展開；報表比模型舊只在答案用到報表數字時才提。`;
 const AI_DETAIL = '（這次請詳細回答：說明原因、列出相關的工況、節點和數字、依據，需要時給改善建議。仍然只根據附上的模型和報表，沒有的資訊就說沒有。）';
 // 大視窗：同一個區塊放大成可拖曳、可縮放的視窗，關閉就藏起來；對話不變
-function aiWin(on){ const a = $('ai'); a.classList.toggle('win', on); a.style.cssText = ''; dlgPos._ai = null;
+function aiWin(on){ const a = $('ai'); aiMin(false); a.classList.toggle('win', on); a.style.cssText = ''; dlgPos._ai = null;
   if (on) $('ai-q').focus(); $('ai-log').scrollTop = 1e9; }
+function aiMin(on){ $('ai').classList.toggle('min', on); $('ai-min').textContent = on ? '還原' : '最小化'; $('ai-new').textContent = on && aiBusy ? '（回答中…）' : ''; if (!on) $('ai-log').scrollTop = 1e9; }
+// 對話紀錄：只存問題和回答的文字（不含模型和報表）在這台電腦的瀏覽器，重新整理後還在；「清除對話」會一起刪掉
+const AI_CHAT_MAX = 30; let aiChat = [];
+function aiSaveChat(){ aiSet('pstress_ai_chat', aiChat.length ? JSON.stringify(aiChat) : null); }
+function aiLoadChat(){
+  try { aiChat = (JSON.parse(aiGet('pstress_ai_chat', '[]')) || []).filter(x => Array.isArray(x) && x[0] && x[1]).slice(-AI_CHAT_MAX); } catch(e){ aiChat = []; }
+  for (const [q, a] of aiChat){ aiHist.push({role: 'user', content: q}, {role: 'assistant', content: a}); aiAdd('u', esc(q).replace(/\n/g, '<br>')); aiAdd('a', aiMd(a)); }
+  if (aiChat.length) aiNote(`已載入上次的對話（${aiChat.length} 則）。下次提問會重新附上目前的模型和報表。`); }
 let aiHist = [], aiCtxKey = '', aiBusy = false, aiStream = null, aiCost = 0;
 function aiGet(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e){ return d; } }
 function aiSet(k, v){ try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
@@ -673,13 +683,14 @@ function aiInit(){
   $('ai-key').onchange = $('ai-keep').onchange = () => aiSet('pstress_ai_key', $('ai-keep').checked ? $('ai-key').value.trim() : null);
   $('ai-model').onchange = () => aiSet('pstress_ai_model', $('ai-model').value);
   $('ai-rules').onchange = () => aiSet('pstress_ai_rules', $('ai-rules').value);
-  $('ai-clear').onclick = () => { if (aiBusy) return; aiHist = []; aiCtxKey = ''; $('ai-log').innerHTML = ''; aiNote('對話已清除。'); };
+  $('ai-clear').onclick = () => { if (aiBusy) return; aiHist = []; aiCtxKey = ''; aiChat = []; aiSaveChat(); $('ai-log').innerHTML = ''; aiNote('對話已清除。'); };
   $('ai-stop').onclick = () => { if (aiStream) aiStream.abort(); };
-  $('ai-close').onclick = () => aiWin(false);
+  $('ai-close').onclick = () => aiWin(false); $('ai-min').onclick = () => aiMin(!$('ai').classList.contains('min')); aiLoadChat();
   $('ai-detail').checked = aiGet('pstress_ai_detail', '1') === '1'; $('ai-detail').onchange = () => aiSet('pstress_ai_detail', $('ai-detail').checked ? '1' : '0');
-  { const bar = $('ai').querySelector('.ai-top'), win = () => $('ai').classList.contains('win');
+  { const bar = $('ai').querySelector('.ai-top'), win = () => $('ai').classList.contains('win') && !$('ai').classList.contains('min');
+    bar.addEventListener('click', e => { if ($('ai').classList.contains('min') && !e.target.closest('button')) aiMin(false); });
     bar.addEventListener('pointerdown', e => { if (!win()) e.stopImmediatePropagation(); }); dragByTitle(bar, $('ai'), '_ai'); }
-  $('ai').addEventListener('keydown', e => { if (e.key === 'Escape' && $('ai').classList.contains('win')) aiWin(false); });
+  $('ai').addEventListener('keydown', e => { if (e.key === 'Escape' && $('ai').classList.contains('win')) aiMin(true); });
   $('ai-send').onclick = aiSend;
   $('ai-q').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); aiSend(); } };
 }
@@ -720,6 +731,7 @@ async function aiSend(){
     aiStream.on('text', d => { txt += d; const t = Date.now(); if (t - last > 150){ last = t; box.innerHTML = aiMd(txt); $('ai-log').scrollTop = 1e9; } });
     const msg = await aiStream.finalMessage();
     aiHist.push({role: 'assistant', content: msg.content});
+    if (txt.trim()){ aiChat = [...aiChat, [q, txt]].slice(-AI_CHAT_MAX); aiSaveChat(); }
     box.innerHTML = aiMd(txt || '（沒有文字回答）');
     if (msg.stop_reason === 'refusal') box.innerHTML += '<div class="ai-err">（這個問題被安全機制拒絕回答，請換個問法。）</div>';
     if (msg.stop_reason === 'max_tokens') box.innerHTML += '<div class="ai-err">（回答太長被截斷。）</div>';
@@ -737,7 +749,7 @@ async function aiSend(){
       e && e.name === 'APIConnectionError' || /fetch|network/i.test(m) ? '連不上 Claude（要連網）。' : m;
     if (box && box.querySelector('.ai-wait')) box.remove();
     aiAdd('a ai-err', esc(why)); aiNote('');
-  } finally { aiBusy = false; aiStream = null; $('ai-send').disabled = false; $('ai-stop').disabled = true; }
+  } finally { aiBusy = false; if ($('ai').classList.contains('min')) $('ai-new').textContent = '（有新回答）'; aiStream = null; $('ai-send').disabled = false; $('ai-stop').disabled = true; }
 }
 aiInit();
 
@@ -756,7 +768,7 @@ document.querySelectorAll('.split').forEach(sp => {
 </script>
 <script>
 (function(){
-  const VER = '20261223-1433';
+  const VER = '20261223-1439';
   const b = document.querySelector('.brand'); if (b) { const v = document.createElement('span'); v.textContent = '版本 ' + VER; v.style.cssText = 'font-size:11px;font-weight:normal;opacity:.8;margin-top:1px'; b.appendChild(v); }
   // 開啟時、切回這個視窗時，向網站問最新版本號；有新版就重新載入（模型有未存的修改時改顯示提示）
   let shown = false, last = 0;
