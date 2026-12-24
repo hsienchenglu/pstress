@@ -4,7 +4,7 @@
  "lang": "zh-Hant",
  "description": "研究用管線應力分析（B31.3），輸入視窗與 Windows 版相同",
  "start_url": "./",
- "scope": "./",
+ "scope": "/",
  "display": "standalone",
  "orientation": "any",
  "background_color": "#f0f0f0",
