@@ -263,14 +263,18 @@ function download(name, data, type){ const b = new Blob([data], {type: type || '
 const SPECIAL = {'開檔': () => $('f-open').click(), '匯入 PCF': () => { impKind = 'pcf'; $('f-imp').accept = '.pcf,.PCF'; $('f-imp').click(); },
   '匯入 CAESAR': () => { impKind = 'cii'; $('f-imp').accept = '.cii,.CII'; $('f-imp').click(); }, '存檔': () => saveModel(false), '另存': () => saveModel(true),
   '開報表': () => openReport(), '字＋': () => setFont(1), '字－': () => setFont(-1), '▶ 執行分析': () => runAnalysis(), 'psteel': () => openSite('psteel'), 'pnozzle': () => openSite('pnozzle'), 'AI 助手': () => $('ai').classList.contains('win') ? (aiMin(false), $('ai-q').focus()) : aiWin(true), '離開': () => quitApp()};
-// psteel（鋼構）、pnozzle（設備管嘴位移）：各開一個視窗；已經開著就叫到前面，不重新載入（免得裡面沒存的資料不見）
-const SITES = {}, SITE_TIP = {psteel: '開啟 psteel：管支撐鋼構分析', pnozzle: '開啟 pnozzle：設備管嘴位移'};
-function openSite(n){
+const SITE_TIP = {psteel: '開啟 psteel：管支撐鋼構分析', pnozzle: '開啟 pnozzle：設備管嘴位移'};
+// pstress（管線應力）、psteel（鋼構）、pnozzle（設備管嘴位移）互相開啟，三個程式用同一段：
+// 每個程式的視窗有固定名稱；已經開著就叫到前面，不重新載入（免得裡面沒存的資料不見），沒開才開新視窗
+window.name = 'app_pstress';
+function openSite(n) {
   const u = location.hostname === 'hsienchenglu.github.io' ? 'https://hsienchenglu.github.io/' + n + '/' : 'https://' + n + '.netlify.app/';
-  if (SITES[n] && !SITES[n].closed){ SITES[n].focus(); return; }
-  const w = Math.min(1500, screen.availWidth - 60), h = Math.min(950, screen.availHeight - 80);
-  SITES[n] = IS_TOUCH_DEVICE ? window.open(u, '_blank') : window.open(u, '_blank', `popup=yes,width=${w},height=${h},left=40,top=30`);
-  if (!SITES[n]) alert('瀏覽器擋住了新視窗。請允許這個網站開啟彈出式視窗，或自己開這個網址：\n' + u);
+  const W = Math.min(1500, screen.availWidth - 60), H = Math.min(950, screen.availHeight - 80), touch = matchMedia('(pointer: coarse)').matches;
+  const w = touch ? window.open('', 'app_' + n) : window.open('', 'app_' + n, `popup=yes,width=${W},height=${H},left=40,top=30`);
+  if (!w) { alert('瀏覽器擋住了新視窗。請允許這個網站開啟彈出式視窗，或自己開這個網址：\n' + u); return; }
+  let fresh = false; try { fresh = w.location.href === 'about:blank'; } catch (e) {}   // 讀不到 = 別的網站已經在裡面 = 已經開著
+  if (fresh) w.location.href = u;
+  w.focus();
 }
 // 離開：有沒存的修改先問；能關就關掉視窗（安裝成 App 時），一般分頁不允許程式關閉 → 換成「已離開」畫面
 // 手機／平板：iPhone、iPad 不允許網頁或主畫面 App 自己關閉 → 有上一頁就回上一頁（離開 pstress），沒有就告訴使用者怎麼關
@@ -791,7 +795,7 @@ document.querySelectorAll('.split').forEach(sp => {
 </script>
 <script>
 (function(){
-  const VER = '20261224-0938';
+  const VER = '20261224-0955';
   const b = document.querySelector('.brand'); if (b) { const v = document.createElement('span'); v.textContent = '版本 ' + VER; v.style.cssText = 'font-size:11px;font-weight:normal;opacity:.8;margin-top:1px'; b.appendChild(v); }
   // 開啟時、切回這個視窗時，向網站問最新版本號；有新版就重新載入（模型有未存的修改時改顯示提示）
   let shown = false, last = 0;
