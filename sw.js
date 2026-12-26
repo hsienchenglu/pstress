@@ -1,5 +1,5 @@
 // pstress service worker: cache-first for Pyodide (CDN, versioned URLs), network-first for the app files (offline: cache)
-const CACHE = 'pstress-20261226-1940';
+const CACHE = 'pstress-20261226-2000';
 const APP = ['./', 'index.html', 'worker.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const PYO = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
