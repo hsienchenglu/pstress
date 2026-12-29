@@ -184,7 +184,10 @@ async function startPy(){
 }
 
 // ---------------------------------------------------------------- talking to the window program
-let queue = Promise.resolve();
+// 計算程式載入完（markReady）之前，所有操作都在 queue 裡等；畫面用 inert 鎖住，滑鼠和 Tab 鍵都點不到（2026-12-29）
+let markReady; let queue = new Promise(res => { markReady = res; });
+const lockPage = on => { for (const el of document.body.children) if (el.id !== 'loading') el.inert = on; };
+lockPage(true);
 // 每一步出錯都要接住：queue 一旦停在錯誤狀態，之後的開檔、匯入都不會執行
 function enqueue(fn){ queue = queue.then(fn).catch(x => { console.error(x); alert('程式錯誤：' + x.message); }); return queue; }
 function act(a, extra){ return enqueue(() => doAct(a, extra || {})); }
@@ -625,6 +628,7 @@ function pick(e){ const r = cv.getBoundingClientRect(), x = e.clientX - r.left, 
 function segDist(x, y, a, b){ const dx = b[0]-a[0], dy = b[1]-a[1], L2 = dx*dx + dy*dy; let t = L2 ? ((x-a[0])*dx + (y-a[1])*dy)/L2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(x - a[0] - t*dx, y - a[1] - t*dy); }
 window.addEventListener('resize', draw);
 document.addEventListener('keydown', e => {
+  if (!S){ if (e.ctrlKey && /^[sS]$/.test(e.key)) e.preventDefault(); return; }   // 還在載入：快速鍵不動作
   if (e.altKey && (e.key === 'c' || e.key === 'C')){ e.preventDefault(); const b = findFormBtn('Continue'); if (b) act({kind: 'cmd', id: b}); }
   if (e.key === 'F5'){ e.preventDefault(); runAnalysis(); }
   if (e.ctrlKey && (e.key === 's' || e.key === 'S')){ e.preventDefault(); saveModel(false); }
@@ -639,9 +643,10 @@ window.addEventListener('beforeunload', e => { if (S && S.dirty){ e.preventDefau
   try {
     await startPy();
     const lib = localStorage.getItem('pstress_valve_library'); if (lib) await callPy('valve_lib', [lib]);
-    $('loading').style.display = 'none';
     apply(JSON.parse(await callPy('start', [])));
+    lockPage(false); $('loading').style.display = 'none';
     $('status').textContent = '計算程式已就緒（' + PAY.version + '）。按「開檔」開電腦裡的模型，或從「範例模型」選一個。';
+    markReady();
     setInterval(async () => { if (busy) return; try { const t = await callPy('valve_lib', []); if (t && t !== localStorage.getItem('pstress_valve_library')) localStorage.setItem('pstress_valve_library', t); } catch(e){} }, 5000);
   } catch(x){ loadFail(String(x)); console.error(x); }
 })();
@@ -812,7 +817,7 @@ document.querySelectorAll('.split').forEach(sp => {
 </script>
 <script>
 (function(){
-  const VER = '20261229-0940';
+  const VER = '20261229-0950';
   const b = document.querySelector('.brand'); if (b) { const v = document.createElement('span'); v.textContent = '版本 ' + VER; v.style.cssText = 'font-size:11px;font-weight:normal;opacity:.8;margin-top:1px'; b.appendChild(v); }
   // 開啟時、切回這個視窗時，向網站問最新版本號；有新版就重新載入（模型有未存的修改時改顯示提示）
   let shown = false, last = 0;
